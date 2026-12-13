@@ -31,7 +31,6 @@ body { margin: 0; overscroll-behavior-y: none; font-family: Nunito, system-ui, s
 @supports not (height: 100svh) {
   .h-svh { height: 100vh; }
   .min-h-svh { min-height: 100vh; }
-  .h-\[230svh\] { height: 230vh; }
   .pt-\[13svh\] { padding-top: 13vh; }
   .mt-\[14svh\] { margin-top: 14vh; }
 }

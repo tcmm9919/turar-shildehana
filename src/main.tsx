@@ -2,11 +2,11 @@ import { StrictMode, Suspense, lazy, useCallback, useEffect, useRef, useState } 
 import { createRoot } from 'react-dom/client'
 import {
   AnimatePresence,
+  animate,
   motion,
-  useMotionValueEvent,
+  useInView,
   useReducedMotion,
   useScroll,
-  useSpring,
   useTransform,
   type MotionValue,
 } from 'motion/react'
@@ -358,11 +358,18 @@ function Hero({ show, instant, lite }: { show: boolean; instant: boolean; lite: 
         </div>
 
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[22%] bg-[linear-gradient(180deg,rgba(243,248,253,0),#f3f8fd)]" />
-      <motion.div aria-hidden style={{ opacity: fade }} className="pointer-events-none absolute inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] z-10 flex flex-col items-center text-[#3f5f89]">
-        <motion.div {...rise(2.1)} className="flex flex-col items-center">
-          <span className="text-[12px] font-extrabold uppercase tracking-[.16em]">Төмен сырғытыңыз</span>
-          <span className="nudge mt-1 text-[22px] leading-none">⌄</span>
-        </motion.div>
+      <motion.div style={{ opacity: fade }} className="absolute inset-x-0 bottom-[max(18px,env(safe-area-inset-bottom))] z-10 flex justify-center">
+        <motion.button
+          {...rise(2.1)}
+          whileTap={{ scale: 0.94 }}
+          onClick={() => document.getElementById('invite')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          className="flex flex-col items-center gap-2 px-6 pt-3 text-[#2b4a6f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2b4a6f]"
+        >
+          <span className="text-[12px] font-extrabold uppercase tracking-[.16em]">Шақыруды ашу</span>
+          <span className="nudge flex size-12 items-center justify-center rounded-full bg-white shadow-[0_12px_30px_-12px_rgba(43,74,111,.6)]">
+            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9.500l6 6 6-6" /></svg>
+          </span>
+        </motion.button>
       </motion.div>
     </section>
   )
@@ -378,10 +385,10 @@ function Word({ p, from, to, children }: { p: MotionValue<number>; from: number;
 
 function Invite({ reduce }: { reduce: boolean }) {
   const box = useRef<HTMLParagraphElement>(null)
-  const { scrollYProgress: p } = useScroll({ target: box, offset: ['start 0.88', 'end 0.55'] })
+  const { scrollYProgress: p } = useScroll({ target: box, offset: ['start 0.9', 'end 0.72'] })
   const words = EV.invite.split(' ')
   return (
-    <div className="flex flex-col items-center px-2 pt-20 pb-24 text-center">
+    <div id="invite" className="flex scroll-mt-0 flex-col items-center px-2 pt-20 pb-24 text-center">
       <motion.p
         className="max-w-[30ch] text-balance text-[13px] font-extrabold uppercase leading-relaxed tracking-[.12em] text-[#6f86a3]"
         initial={{ opacity: 0, y: 20 }}
@@ -421,39 +428,33 @@ function Bread({ on, i }: { on: boolean; i: number }) {
   )
 }
 
-function Line({ p, i, children }: { p: MotionValue<number>; i: number; children: React.ReactNode }) {
-  const a = 0.66 + i * 0.08
-  const opacity = useTransform(p, [a, a + 0.07], [0, 1])
-  const y = useTransform(p, [a, a + 0.07], [22, 0])
-  const blur = useTransform(p, [a, a + 0.07], [bl(8), 'blur(0px)'])
-  return <motion.div style={{ opacity, y, filter: blur }}>{children}</motion.div>
-}
-
 function Forty({ reduce }: { reduce: boolean }) {
-  const ref = useRef<HTMLElement>(null)
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end end'] })
+  const ref = useRef<HTMLDivElement>(null)
+  const inView = useInView(ref, { once: true, amount: 0.8 })
   const [n, setN] = useState(reduce ? 40 : 0)
-  useMotionValueEvent(p, 'change', (v) => {
-    if (reduce) return
-    setN(Math.round(Math.min(1, Math.max(0, (v - 0.04) / 0.56)) * 40))
-  })
-  const glow = useSpring(useTransform(p, [0, 0.6], [0.5, 1.25]), { stiffness: 80, damping: 20 })
-  const glowO = useTransform(p, [0, 0.6], [0.25, 1])
-  const one = useTransform(p, [0, 1], [1, 1])
+  // счёт идёт сам, как только блок появился на экране
+  useEffect(() => {
+    if (!inView || reduce) return
+    const c = animate(0, 40, { duration: 2.8, ease: [0.3, 0, 0.3, 1], delay: 0.2, onUpdate: (v) => setN(Math.round(v)) })
+    return () => c.stop()
+  }, [inView, reduce])
+  const full = n === 40
 
   return (
-    <section ref={ref} className={reduce ? '' : 'h-[230svh]'}>
-      <div className={`${reduce ? 'py-10' : 'sticky top-0 h-svh'} flex flex-col items-center justify-center overflow-hidden px-6 text-center`}>
+    <section className="flex flex-col items-center overflow-hidden px-6 pt-4 pb-20 text-center">
+      <div ref={ref} className="relative w-full max-w-[380px]">
         <motion.div
           aria-hidden
-          style={{ scale: glow, opacity: glowO }}
-          className="absolute top-[14%] size-[340px] rounded-full bg-[radial-gradient(circle,rgba(255,224,160,.75),rgba(255,224,160,0)_68%)]"
+          initial={false}
+          animate={{ scale: 0.5 + (n / 40) * 0.75, opacity: 0.25 + (n / 40) * 0.75 }}
+          transition={{ duration: 0.4 }}
+          className="absolute -top-8 left-1/2 -ml-[170px] size-[340px] rounded-full bg-[radial-gradient(circle,rgba(255,224,160,.75),rgba(255,224,160,0)_68%)]"
         />
-        <div className="relative w-full max-w-[380px]">
+        <div className="relative">
           <div className="text-[12px] font-extrabold uppercase tracking-[.16em] text-[#6f86a3]">Қырқынан шығару</div>
           <motion.div
-            key={n === 40 ? 'full' : 'count'}
-            initial={n === 40 && !reduce ? { scale: 1.18 } : false}
+            key={full ? 'full' : 'count'}
+            initial={full && !reduce ? { scale: 1.18 } : false}
             animate={{ scale: 1 }}
             transition={bouncy}
             className="bg-gradient-to-b from-[#f6c463] to-[#c98522] bg-clip-text text-[clamp(120px,40vw,190px)] font-black leading-[.95] tracking-[-.04em] text-transparent tabular-nums"
@@ -464,7 +465,16 @@ function Forty({ reduce }: { reduce: boolean }) {
             {Array.from({ length: 40 }, (_, i) => <Bread key={i} i={i} on={i < n} />)}
           </div>
           <div className="mt-7 text-[28px] font-black leading-tight tracking-[-.01em]">
-            {EV.shelpek.map((l, i) => <Line key={l} p={reduce ? one : p} i={reduce ? -20 : i}>{l}</Line>)}
+            {EV.shelpek.map((l, i) => (
+              <motion.div
+                key={l}
+                initial={false}
+                animate={full ? { opacity: 1, y: 0, filter: 'blur(0px)' } : { opacity: 0, y: 22, filter: bl(8) }}
+                transition={{ duration: 0.7, ease, delay: full && !reduce ? 0.15 + i * 0.28 : 0 }}
+              >
+                {l}
+              </motion.div>
+            ))}
           </div>
         </div>
       </div>
