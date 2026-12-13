@@ -1,0 +1,552 @@
+import { StrictMode, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  AnimatePresence,
+  motion,
+  useInView,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'motion/react'
+import './index.css'
+import LuminousType, { type LuminousTypeHandle } from '@/components/react-bits/luminous-type'
+import { EV, MAP_URL, SCENES } from '@/content'
+import { COUNT_LABELS, downloadIcs, useCountdown } from '@/lib/event'
+
+// облака (three.js) грузятся отдельным куском, пока идёт трейлер
+const CloudAtlas = lazy(() => import('@/components/react-bits/cloud-atlas'))
+
+const ease = [0.16, 1, 0.3, 1] as const
+const bouncy = { type: 'spring', stiffness: 260, damping: 13, mass: 0.9 } as const
+const soft = { type: 'spring', stiffness: 120, damping: 16 } as const
+const SEEN = 'turar-trailer-seen'
+
+type Phase = 'trailer' | 'burst' | 'day'
+
+const STARS = [
+  [8, 14, 14], [23, 6, 10], [71, 9, 13], [88, 27, 11], [14, 33, 9], [82, 47, 15], [6, 62, 12],
+  [93, 68, 9], [31, 79, 11], [66, 84, 14], [47, 12, 8], [57, 71, 8], [19, 90, 10], [78, 93, 9],
+]
+
+function Stars({ color, count = STARS.length }: { color: string; count?: number }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0">
+      {STARS.slice(0, count).map(([x, y, s], i) => (
+        <span key={i} className="tw absolute" style={{ left: `${x}%`, top: `${y}%`, fontSize: s, color, animationDelay: `${(i % 7) * 0.45}s` }}>
+          ✦
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function Moon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 92 92" className={className} aria-hidden>
+      <circle cx="46" cy="46" r="40" fill="#fff3cf" />
+      <path d="M60 14a34 34 0 1 0 18 46A28 28 0 0 1 60 14z" fill="#ffd98a" />
+      <circle cx="36" cy="52" r="3" fill="#e9b85a" />
+      <circle cx="48" cy="66" r="2" fill="#e9b85a" />
+    </svg>
+  )
+}
+
+/* ───────── Трейлер: ночь, одна звезда, фразы по одной ───────── */
+
+function Phrase({ text }: { text: string }) {
+  return (
+    <motion.p
+      className="absolute max-w-[12ch] px-4 text-center text-[clamp(38px,10.4vw,84px)] font-black leading-[1.1] tracking-[-.02em]"
+      exit={{ opacity: 0, scale: 1.08, filter: 'blur(14px)', transition: { duration: 0.4 } }}
+    >
+      {text.split(' ').map((w, i) => (
+        <motion.span
+          key={i}
+          className="-mb-[.14em] inline-block bg-gradient-to-b from-white to-[#ffd98a] bg-clip-text pb-[.14em] text-transparent"
+          style={{ marginRight: '.24em' }}
+          initial={{ opacity: 0, y: 30, scale: 0.9, filter: 'blur(14px)' }}
+          animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+          transition={{ duration: 0.85, ease, delay: 0.1 + i * 0.13 }}
+        >
+          {w}
+        </motion.span>
+      ))}
+    </motion.p>
+  )
+}
+
+function Trailer({ phase, onDone }: { phase: Phase; onDone: () => void }) {
+  const [scene, setScene] = useState(0)
+  const last = SCENES.length - 1
+  const next = useCallback(() => {
+    setScene((s) => {
+      if (s >= last) { onDone(); return s }
+      return s + 1
+    })
+  }, [last, onDone])
+
+  useEffect(() => {
+    if (phase !== 'trailer') return
+    const id = setTimeout(next, SCENES[scene].ms)
+    return () => clearTimeout(id)
+  }, [scene, phase, next])
+
+  const grow = 0.55 + (scene / last) * 0.75
+
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[linear-gradient(180deg,#101832,#1f2e55_60%,#324b7a)]"
+      onClick={phase === 'trailer' ? next : undefined}
+      exit={{ opacity: 0, transition: { duration: 0.9, ease: 'easeOut' } }}
+    >
+      <Stars color="#ffe9b8" />
+
+      {/* прогресс как в сторис: видно, сколько осталось, тап — дальше */}
+      <div className="absolute inset-x-4 top-[max(14px,env(safe-area-inset-top))] flex gap-1.5">
+        {SCENES.map((s, i) => (
+          <div key={i} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/20">
+            {i <= scene && (
+              <motion.div
+                key={`${i}-${i === scene}`}
+                className="h-full origin-left rounded-full bg-white/90"
+                initial={{ scaleX: i < scene ? 1 : 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: i < scene ? 0 : s.ms / 1000, ease: 'linear' }}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* звезда растёт от фразы к фразе, а в конце разгорается в утро */}
+      <div className="absolute top-[22%] flex items-center justify-center">
+        <motion.div
+          className="absolute size-40 rounded-full bg-[radial-gradient(circle,rgba(255,226,160,.55),rgba(255,226,160,0)_65%)]"
+          animate={{ scale: [grow, grow * 1.18, grow] }}
+          transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+        />
+        <motion.svg
+          viewBox="0 0 40 40"
+          className="relative size-12"
+          animate={{ scale: grow, rotate: scene * 45 }}
+          transition={bouncy}
+          aria-hidden
+        >
+          <path d="M20 0c1.6 11.6 6.8 18.4 20 20-13.2 1.6-18.4 8.4-20 20-1.6-11.6-6.8-18.4-20-20C13.2 18.400 18.400 11.600 20 0z" fill="#ffe7ad" />
+        </motion.svg>
+        {phase === 'burst' && (
+          <motion.div
+            className="absolute size-24 rounded-full bg-[radial-gradient(circle,#fffdf5_35%,#fff1c9_60%,rgba(206,227,246,0)_72%)]"
+            initial={{ scale: 0.2, opacity: 0.9 }}
+            animate={{ scale: 34, opacity: 1 }}
+            transition={{ duration: 0.85, ease: [0.5, 0, 0.9, 0.4] }}
+          />
+        )}
+      </div>
+
+      <div aria-live="polite" className="relative mt-[14svh] flex w-full items-center justify-center">
+        <AnimatePresence>
+          {phase === 'trailer' && <Phrase key={scene} text={SCENES[scene].text} />}
+        </AnimatePresence>
+      </div>
+
+      {phase === 'trailer' && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onDone() }}
+          className="absolute bottom-[max(28px,env(safe-area-inset-bottom))] rounded-full border border-white/25 px-5 py-3 text-[13px] font-bold text-white/75 transition active:scale-95 focus-visible:outline-2 focus-visible:outline-white"
+        >
+          Өткізіп жіберу
+        </button>
+      )}
+    </motion.div>
+  )
+}
+
+/* ───────── Hero: утро, живые облака, имя ───────── */
+
+function Hero({ show, instant }: { show: boolean; instant: boolean }) {
+  const ref = useRef<HTMLElement>(null)
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end start'] })
+  const moonY = useTransform(p, [0, 1], [0, -260])
+  const moonR = useTransform(p, [0, 1], [0, -40])
+  const textY = useTransform(p, [0, 1], [0, -110])
+  const textS = useTransform(p, [0, 1], [1, 0.86])
+  const fade = useTransform(p, [0, 0.65], [1, 0])
+  const d = (x: number) => (instant ? 0 : x)
+  const state = show ? 'in' : 'out'
+  const rise = (delay: number) => ({
+    variants: { out: { opacity: 0, y: 26, filter: 'blur(10px)' }, in: { opacity: 1, y: 0, filter: 'blur(0px)' } },
+    initial: instant ? false : ('out' as const),
+    animate: state,
+    transition: { duration: 1.1, ease, delay: d(delay) },
+  })
+
+  return (
+    <section ref={ref} className="relative h-svh min-h-[620px] overflow-hidden bg-[linear-gradient(180deg,#86bff0,#9fcff5_50%,#b9dcf8)]">
+      <Suspense fallback={null}>
+      <CloudAtlas
+        className="absolute inset-0 h-full w-full"
+        backgroundColor="transparent"
+        colors={['#ffffff', '#cfe2f6']}
+        height={0.7}
+        coverage={0.62}
+        density={0.68}
+        scale={1.25}
+        towers={0.9}
+        opacity={1}
+        wind={-0.12}
+        billow={0.7}
+        speed={0.7}
+        cursorStrength={1.3}
+        cursorRadius={0.2}
+        seed={7}
+      />
+      </Suspense>
+        <Stars color="#ffffff" count={8} />
+        <div className="relative z-10 flex h-full flex-col items-center px-6 pt-[13svh] text-center">
+          <motion.div style={{ y: moonY, rotate: moonR }}>
+            <motion.div
+              initial={instant ? false : { scale: 0, rotate: -90 }}
+              animate={show ? { scale: 1, rotate: 0 } : { scale: 0, rotate: -90 }}
+              transition={{ ...bouncy, delay: d(0.15) }}
+            >
+              <Moon className="float size-[104px] drop-shadow-[0_10px_24px_rgba(255,217,138,.55)]" />
+            </motion.div>
+          </motion.div>
+
+          <motion.div style={{ y: textY, scale: textS, opacity: fade }} className="flex flex-col items-center">
+            <motion.div {...rise(0.5)} className="mt-7 text-[12px] font-extrabold uppercase tracking-[.2em] text-[#52719a]">
+              {EV.kicker}
+            </motion.div>
+            <h1 aria-label={EV.name} className="my-1 flex text-[clamp(96px,28vw,200px)] font-black leading-[1.05] tracking-[-.02em] text-[#1f3f68]">
+              {Array.from(EV.name).map((ch, i) => (
+                <motion.span
+                  key={i}
+                  aria-hidden
+                  className="inline-block origin-bottom"
+                  initial={instant ? false : { y: 90, opacity: 0, scale: 0.5, rotate: i % 2 ? 14 : -14 }}
+                  animate={show ? { y: 0, opacity: 1, scale: 1, rotate: 0 } : { y: 90, opacity: 0, scale: 0.5, rotate: i % 2 ? 14 : -14 }}
+                  transition={{ ...bouncy, delay: d(0.7 + i * 0.09) }}
+                  whileTap={{ y: -18, rotate: i % 2 ? 8 : -8, transition: { type: 'spring', stiffness: 500, damping: 9 } }}
+                >
+                  {ch}
+                </motion.span>
+              ))}
+            </h1>
+            <motion.p {...rise(1.35)} className="max-w-[22ch] text-[19px] font-bold leading-snug text-[#3f5f89]">
+              {EV.sub}
+            </motion.p>
+            <motion.div {...rise(1.6)} className="mt-5 inline-flex items-center gap-2 rounded-full bg-white/75 px-4 py-2 text-[14px] font-extrabold text-[#2b4a6f] shadow-[0_10px_30px_-16px_rgba(43,74,111,.5)] backdrop-blur-sm">
+              <span>{EV.day}</span>
+              <span className="size-1 rounded-full bg-[#e9ad52]" />
+              <span>{EV.time}</span>
+              <span className="size-1 rounded-full bg-[#e9ad52]" />
+              <span>{EV.venue}</span>
+            </motion.div>
+          </motion.div>
+        </div>
+
+      <motion.div aria-hidden style={{ opacity: fade }} className="pointer-events-none absolute inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] z-10 flex flex-col items-center text-[#3f5f89]">
+        <motion.div {...rise(2.1)} className="flex flex-col items-center">
+          <span className="text-[12px] font-extrabold uppercase tracking-[.16em]">Төмен сырғытыңыз</span>
+          <span className="nudge mt-1 text-[22px] leading-none">⌄</span>
+        </motion.div>
+      </motion.div>
+    </section>
+  )
+}
+
+/* ───────── Приглашение: свет гуляет по тексту ───────── */
+
+function Invite() {
+  const box = useRef<HTMLDivElement>(null)
+  const lum = useRef<LuminousTypeHandle>(null)
+  const inView = useInView(box, { once: true, amount: 0.6 })
+  useEffect(() => {
+    if (!inView) return
+    const id = setTimeout(() => lum.current?.lightsOn(), 3200)
+    return () => clearTimeout(id)
+  }, [inView])
+  return (
+    <div ref={box} className="flex flex-col items-center px-2 pt-20 pb-24 text-center">
+      <motion.p
+        className="max-w-[28ch] text-[13px] font-extrabold uppercase leading-relaxed tracking-[.12em] text-[#6f86a3]"
+        initial={{ opacity: 0, y: 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.8 }}
+        transition={{ duration: 0.9, ease }}
+      >
+        {EV.greeting}
+      </motion.p>
+      <div className="mt-7">
+        <LuminousType
+          ref={lum}
+          text={EV.invite}
+          fontSize="clamp(26px,7vw,40px)"
+          fontWeight={900}
+          letterSpacing="-0.015em"
+          lineHeight={1.3}
+          maxWidth="20ch"
+          color="#1f3a5f"
+          tint="#4f86cf"
+          baseOpacity={0.2}
+          radius={3.4}
+          trail={0.8}
+          driftSpeed={1.1}
+        />
+      </div>
+    </div>
+  )
+}
+
+/* ───────── 40 шелпек: счёт идёт вместе со скроллом ───────── */
+
+function Bread({ on, i }: { on: boolean; i: number }) {
+  return (
+    <motion.span
+      className="block aspect-square w-full rounded-full"
+      initial={false}
+      animate={on ? { scale: 1, rotate: (i * 37) % 360, backgroundColor: '#f1b95c' } : { scale: 0.42, rotate: 0, backgroundColor: '#dfe9f5' }}
+      transition={on ? { type: 'spring', stiffness: 420, damping: 11 } : { duration: 0.25 }}
+      style={{
+        backgroundImage: on
+          ? 'radial-gradient(circle at 38% 32%,#ffe9b8 0 10%,transparent 40%),radial-gradient(circle at 68% 66%,rgba(176,106,28,.55) 0 7%,transparent 9%),radial-gradient(circle at 30% 70%,rgba(176,106,28,.45) 0 5%,transparent 7%),radial-gradient(circle at 62% 30%,rgba(176,106,28,.4) 0 4%,transparent 6%)'
+          : 'none',
+        boxShadow: on ? 'inset 0 -3px 0 rgba(176,106,28,.35), 0 6px 12px -6px rgba(176,106,28,.6)' : 'none',
+      }}
+    />
+  )
+}
+
+function Line({ p, i, children }: { p: MotionValue<number>; i: number; children: React.ReactNode }) {
+  const a = 0.66 + i * 0.08
+  const opacity = useTransform(p, [a, a + 0.07], [0, 1])
+  const y = useTransform(p, [a, a + 0.07], [22, 0])
+  const blur = useTransform(p, [a, a + 0.07], ['blur(8px)', 'blur(0px)'])
+  return <motion.div style={{ opacity, y, filter: blur }}>{children}</motion.div>
+}
+
+function Forty({ reduce }: { reduce: boolean }) {
+  const ref = useRef<HTMLElement>(null)
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end end'] })
+  const [n, setN] = useState(reduce ? 40 : 0)
+  useMotionValueEvent(p, 'change', (v) => {
+    if (reduce) return
+    setN(Math.round(Math.min(1, Math.max(0, (v - 0.04) / 0.56)) * 40))
+  })
+  const glow = useSpring(useTransform(p, [0, 0.6], [0.5, 1.25]), { stiffness: 80, damping: 20 })
+  const glowO = useTransform(p, [0, 0.6], [0.25, 1])
+  const one = useTransform(p, [0, 1], [1, 1])
+
+  return (
+    <section ref={ref} className={reduce ? '' : 'h-[230svh]'}>
+      <div className={`${reduce ? 'py-10' : 'sticky top-0 h-svh'} flex flex-col items-center justify-center overflow-hidden px-6 text-center`}>
+        <motion.div
+          aria-hidden
+          style={{ scale: glow, opacity: glowO }}
+          className="absolute top-[14%] size-[340px] rounded-full bg-[radial-gradient(circle,rgba(255,224,160,.75),rgba(255,224,160,0)_68%)]"
+        />
+        <div className="relative w-full max-w-[380px]">
+          <div className="text-[12px] font-extrabold uppercase tracking-[.16em] text-[#6f86a3]">Қырқынан шығару</div>
+          <motion.div
+            key={n === 40 ? 'full' : 'count'}
+            initial={n === 40 && !reduce ? { scale: 1.18 } : false}
+            animate={{ scale: 1 }}
+            transition={bouncy}
+            className="bg-gradient-to-b from-[#f6c463] to-[#c98522] bg-clip-text text-[clamp(120px,40vw,190px)] font-black leading-[.95] tracking-[-.04em] text-transparent tabular-nums"
+          >
+            {n}
+          </motion.div>
+          <div aria-hidden className="mx-auto mt-3 grid w-full max-w-[320px] grid-cols-8 gap-[9px]">
+            {Array.from({ length: 40 }, (_, i) => <Bread key={i} i={i} on={i < n} />)}
+          </div>
+          <div className="mt-7 text-[28px] font-black leading-tight tracking-[-.01em]">
+            {EV.shelpek.map((l, i) => <Line key={l} p={reduce ? one : p} i={reduce ? -20 : i}>{l}</Line>)}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ───────── Когда и где ───────── */
+
+function Card({ children, className = '', tilt = 0, delay = 0 }: { children: React.ReactNode; className?: string; tilt?: number; delay?: number }) {
+  return (
+    <motion.div
+      className={`rounded-[32px] bg-white p-6 shadow-[0_24px_60px_-30px_rgba(43,74,111,.45)] ${className}`}
+      initial={{ opacity: 0, y: 60, scale: 0.92, rotate: tilt }}
+      whileInView={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
+      viewport={{ once: true, amount: 0.25 }}
+      transition={{ ...soft, delay }}
+    >
+      {children}
+    </motion.div>
+  )
+}
+
+const label = 'text-[12px] font-extrabold uppercase tracking-[.1em] text-[#6f86a3]'
+
+function Ticket() {
+  return (
+    <Card tilt={-4} className="relative !p-0">
+      <div className="grid grid-cols-[1.25fr_1fr]">
+        <div className="p-6 pr-4">
+          <div className={label}>Күні</div>
+          <div className="mt-1 flex items-end gap-2">
+            <span className="text-[84px] font-black leading-[.82] tracking-[-.04em]">{EV.day.split(' ')[0]}</span>
+            <span className="pb-1 text-[24px] font-black leading-none">{EV.day.split(' ')[1]}</span>
+          </div>
+          <div className="mt-3 text-[14px] font-bold text-[#6f86a3]">{EV.dayNote}</div>
+        </div>
+        <div className="relative border-l-2 border-dashed border-[#d4e4f4] p-6 pl-5">
+          <span aria-hidden className="absolute -top-3 -left-[13px] size-6 rounded-full bg-[#eef5fc]" />
+          <span aria-hidden className="absolute -bottom-3 -left-[13px] size-6 rounded-full bg-[#eef5fc]" />
+          <div className={label}>Уақыты</div>
+          <div className="mt-2 text-[40px] font-black leading-none tracking-[-.02em] tabular-nums">{EV.time}</div>
+          <div className="mt-3 text-[14px] font-bold text-[#6f86a3]">басталуы</div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function Venue() {
+  return (
+    <Card tilt={3} delay={0.05} className="mt-3 text-center">
+      <motion.svg
+        viewBox="0 0 24 24" className="mx-auto size-9" aria-hidden
+        initial={{ y: -40, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }} viewport={{ once: true }}
+        transition={{ ...bouncy, delay: 0.35 }}
+      >
+        <path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.800 7-13a7 7 0 0 0-7-7z" fill="#e9ad52" />
+        <circle cx="12" cy="9" r="2.600" fill="#fff" />
+      </motion.svg>
+      <div className={`${label} mt-2`}>Мекенжай</div>
+      <div className="mt-1 text-[38px] font-black leading-tight tracking-[-.02em]">{EV.venue}</div>
+      <div className="text-[14px] font-bold text-[#6f86a3]">{EV.venueKind}</div>
+      <div className="mt-2 text-[16px] font-bold">{EV.city}, {EV.street}</div>
+      <div className="mt-5 grid gap-2">
+        <motion.a
+          href={MAP_URL} target="_blank" rel="noopener" whileTap={{ scale: 0.96 }}
+          className="flex h-14 items-center justify-center rounded-[20px] bg-[#2b4a6f] text-[15px] font-extrabold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b4a6f]"
+        >
+          2GIS-те ашу
+        </motion.a>
+        <motion.button
+          onClick={downloadIcs} whileTap={{ scale: 0.96 }}
+          className="h-14 rounded-[20px] border-2 border-[#d4e4f4] bg-white text-[15px] font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b4a6f]"
+        >
+          Күнтізбеге қосу
+        </motion.button>
+      </div>
+    </Card>
+  )
+}
+
+function Roll({ value }: { value: number }) {
+  return (
+    <span className="relative inline-flex h-[1em] overflow-hidden">
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span key={value} className="inline-block" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '-100%' }} transition={soft}>
+          {value}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  )
+}
+
+function Countdown() {
+  const t = useCountdown()
+  if (t.done) return null
+  return (
+    <Card tilt={-3} delay={0.05} className="mt-3 text-center">
+      <div className={label}>Тойға дейін</div>
+      <div className="mt-3 grid grid-cols-3 divide-x-2 divide-[#eef5fc]">
+        {(['d', 'h', 'm'] as const).map((k) => (
+          <div key={k}>
+            <div className="text-[46px] font-black leading-none tabular-nums"><Roll value={t[k]} /></div>
+            <div className="mt-1 text-[13px] font-bold text-[#6f86a3]">{COUNT_LABELS[k]}</div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+/* ───────── Страница ───────── */
+
+function App() {
+  const reduce = !!useReducedMotion()
+  const [instant] = useState(() => reduce || localStorage.getItem(SEEN) === '1')
+  const [phase, setPhase] = useState<Phase>(instant ? 'day' : 'trailer')
+  const [replayed, setReplayed] = useState(false)
+
+  const finish = useCallback(() => setPhase((ph) => (ph === 'trailer' ? 'burst' : ph)), [])
+  useEffect(() => {
+    if (phase !== 'burst') return
+    localStorage.setItem(SEEN, '1')
+    const id = setTimeout(() => setPhase('day'), 620)
+    return () => clearTimeout(id)
+  }, [phase])
+
+  // пока идёт трейлер, страница не скроллится, а системные панели тёмные
+  useEffect(() => {
+    const day = phase === 'day'
+    const root = document.documentElement
+    root.style.overflow = day ? '' : 'hidden'
+    root.style.background = day ? '#ffffff' : '#101832'
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', day ? '#86bff0' : '#101832')
+  }, [phase])
+
+  const replay = () => {
+    window.scrollTo(0, 0)
+    setReplayed(true)
+    setPhase('trailer')
+  }
+
+  return (
+    <main className="overflow-x-clip">
+      <AnimatePresence>
+        {phase !== 'day' && <Trailer key="trailer" phase={phase} onDone={finish} />}
+      </AnimatePresence>
+
+      <Hero key={replayed ? 'again' : 'first'} show={phase === 'day'} instant={instant && !replayed} />
+
+      <div className="bg-[linear-gradient(180deg,#f3f8fd,#eef5fc_30%,#eef5fc_80%,#dcebf9)]">
+        <div className="mx-auto max-w-[460px] px-4">
+          <Invite />
+        </div>
+        <Forty reduce={reduce} />
+        <div className="mx-auto max-w-[460px] px-4 pt-6 pb-20">
+          <Ticket />
+          <Venue />
+          <Countdown />
+          <footer className="relative pt-16 text-center">
+            <motion.div
+              className="mx-auto w-fit"
+              initial={{ scale: 0, rotate: -60 }} whileInView={{ scale: 1, rotate: 0 }} viewport={{ once: true }} transition={bouncy}
+            >
+              <Moon className="float size-14" />
+            </motion.div>
+            <div className="mx-auto mt-5 max-w-[20ch] text-[24px] font-black leading-snug">{EV.come}</div>
+            <div className="mt-4 text-[14px] font-bold text-[#6f86a3]">Құрметпен, {EV.sign}</div>
+            {!reduce && (
+              <motion.button
+                onClick={replay} whileTap={{ scale: 0.95 }}
+                className="mt-8 rounded-full bg-white px-5 py-3 text-[13px] font-extrabold text-[#4a678c] shadow-[0_10px_30px_-16px_rgba(43,74,111,.5)] focus-visible:outline-2 focus-visible:outline-[#2b4a6f]"
+              >
+                ↺ Басынан қайта көру
+              </motion.button>
+            )}
+          </footer>
+        </div>
+      </div>
+    </main>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

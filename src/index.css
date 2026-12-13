@@ -1,1 +1,22 @@
 @import "tailwindcss";
+
+html { background: #131c36; }
+body { margin: 0; font-family: Nunito, system-ui, sans-serif; color: #2b4a6f; -webkit-font-smoothing: antialiased; }
+
+@keyframes tw { 50% { opacity: .25; transform: scale(.7); } }
+@keyframes drift { from { transform: translateX(-7vw); } to { transform: translateX(7vw); } }
+@keyframes float { 50% { transform: translateY(-8px); } }
+@keyframes nudge { 50% { transform: translateY(5px); } }
+
+.tw { animation: tw 3.2s ease-in-out infinite; }
+.float { animation: float 5.5s ease-in-out infinite; }
+.nudge { animation: nudge 1.8s ease-in-out infinite; }
+
+.cloud { position: absolute; background: #fff; border-radius: 999px; animation: drift 46s ease-in-out infinite alternate; }
+.cloud::before, .cloud::after { content: ""; position: absolute; background: #fff; border-radius: 50%; }
+.cloud::before { width: 55%; height: 160%; left: 15%; top: -70%; }
+.cloud::after { width: 40%; height: 130%; right: 12%; top: -50%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tw, .float, .nudge, .cloud { animation: none !important; }
+}
