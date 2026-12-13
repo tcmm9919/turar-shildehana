@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import {
   AnimatePresence,
   motion,
-  useInView,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -12,7 +11,6 @@ import {
   type MotionValue,
 } from 'motion/react'
 import './index.css'
-import LuminousType, { type LuminousTypeHandle } from '@/components/react-bits/luminous-type'
 import { EV, MAP_URL, SCENES } from '@/content'
 import { COUNT_LABELS, downloadIcs, useCountdown } from '@/lib/event'
 
@@ -59,14 +57,13 @@ function Moon({ className = '' }: { className?: string }) {
 function Phrase({ text }: { text: string }) {
   return (
     <motion.p
-      className="absolute max-w-[12ch] px-4 text-center text-[clamp(38px,10.4vw,84px)] font-black leading-[1.1] tracking-[-.02em]"
+      className="absolute inset-x-0 mx-auto max-w-[min(100%,620px)] px-5 text-center text-balance text-[clamp(36px,10.2vw,84px)] font-black leading-[1.1] tracking-[-.02em]"
       exit={{ opacity: 0, scale: 1.08, filter: 'blur(14px)', transition: { duration: 0.4 } }}
     >
       {text.split(' ').map((w, i) => (
         <motion.span
           key={i}
-          className="-mb-[.14em] inline-block bg-gradient-to-b from-white to-[#ffd98a] bg-clip-text pb-[.14em] text-transparent"
-          style={{ marginRight: '.24em' }}
+          className="-mb-[.14em] mx-[.12em] inline-block bg-gradient-to-b from-white to-[#ffd98a] bg-clip-text pb-[.14em] text-transparent"
           initial={{ opacity: 0, y: 30, scale: 0.9, filter: 'blur(14px)' }}
           animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
           transition={{ duration: 0.85, ease, delay: 0.1 + i * 0.13 }}
@@ -259,19 +256,20 @@ function Hero({ show, instant }: { show: boolean; instant: boolean }) {
   )
 }
 
-/* ───────── Приглашение: свет гуляет по тексту ───────── */
+/* ───────── Приглашение: слова зажигаются вместе со скроллом ───────── */
 
-function Invite() {
-  const box = useRef<HTMLDivElement>(null)
-  const lum = useRef<LuminousTypeHandle>(null)
-  const inView = useInView(box, { once: true, amount: 0.6 })
-  useEffect(() => {
-    if (!inView) return
-    const id = setTimeout(() => lum.current?.lightsOn(), 3200)
-    return () => clearTimeout(id)
-  }, [inView])
+function Word({ p, from, to, children }: { p: MotionValue<number>; from: number; to: number; children: string }) {
+  const opacity = useTransform(p, [from, to], [0.16, 1])
+  const y = useTransform(p, [from, to], [6, 0])
+  return <motion.span className="mx-[.13em] inline-block" style={{ opacity, y }}>{children}</motion.span>
+}
+
+function Invite({ reduce }: { reduce: boolean }) {
+  const box = useRef<HTMLParagraphElement>(null)
+  const { scrollYProgress: p } = useScroll({ target: box, offset: ['start 0.88', 'end 0.55'] })
+  const words = EV.invite.split(' ')
   return (
-    <div ref={box} className="flex flex-col items-center px-2 pt-20 pb-24 text-center">
+    <div className="flex flex-col items-center px-2 pt-20 pb-24 text-center">
       <motion.p
         className="max-w-[28ch] text-[13px] font-extrabold uppercase leading-relaxed tracking-[.12em] text-[#6f86a3]"
         initial={{ opacity: 0, y: 20 }}
@@ -281,23 +279,13 @@ function Invite() {
       >
         {EV.greeting}
       </motion.p>
-      <div className="mt-7">
-        <LuminousType
-          ref={lum}
-          text={EV.invite}
-          fontSize="clamp(26px,7vw,40px)"
-          fontWeight={900}
-          letterSpacing="-0.015em"
-          lineHeight={1.3}
-          maxWidth="20ch"
-          color="#1f3a5f"
-          tint="#4f86cf"
-          baseOpacity={0.2}
-          radius={3.4}
-          trail={0.8}
-          driftSpeed={1.1}
-        />
-      </div>
+      <p ref={box} aria-label={EV.invite} className="mt-7 max-w-[20ch] text-[clamp(26px,7vw,40px)] font-black leading-[1.3] tracking-[-.015em] text-[#1f3a5f]">
+        {words.map((w, i) =>
+          reduce ? <span key={i} className="mx-[.13em] inline-block">{w}</span> : (
+            <Word key={i} p={p} from={(i / words.length) * 0.85} to={(i / words.length) * 0.85 + 0.15}>{w}</Word>
+          ),
+        )}
+      </p>
     </div>
   )
 }
@@ -518,7 +506,7 @@ function App() {
 
       <div className="bg-[linear-gradient(180deg,#f3f8fd,#eef5fc_30%,#eef5fc_80%,#dcebf9)]">
         <div className="mx-auto max-w-[460px] px-4">
-          <Invite />
+          <Invite reduce={reduce} />
         </div>
         <Forty reduce={reduce} />
         <div className="mx-auto max-w-[460px] px-4 pt-6 pb-20">
