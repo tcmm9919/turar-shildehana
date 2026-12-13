@@ -1,44 +1,20 @@
-<!DOCTYPE html><html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Тұрардың шілдеханасы · 3 января</title><meta property="og:title" content="Тұрардың шілдеханасы · 40 шелпек"><meta property="og:description" content="3 января 2027, 14:00 · ресторан «Мармарис», Куанышбаева 49б"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="theme-color" content="#f4f2ee">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-*{box-sizing:border-box;margin:0}
-:root{--bg:#f4f2ee;--ink:#141414;--mut:#7a766f;--acc:#e0502b;--line:#d9d5cd}
-body{min-height:100vh;background:var(--bg);color:var(--ink);font:400 15.5px/1.6 Inter,sans-serif;display:flex;justify-content:center;padding:28px 18px 48px}
-main{width:100%;max-width:480px}
-.top{display:flex;justify-content:space-between;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);border-bottom:1px solid var(--ink);padding-bottom:12px}
-.hero{position:relative;margin-top:22px}
-.big{font:700 min(44vw,200px)/.85 Unbounded,sans-serif;letter-spacing:-.06em;white-space:nowrap;color:var(--ink);animation:up .9s cubic-bezier(.2,.7,.2,1) both}
-@keyframes up{from{transform:translateY(24px)}to{transform:none}}
-.dot{display:inline-block;width:.16em;height:.16em;border-radius:50%;background:var(--acc);margin-left:.02em}
-.tag{position:absolute;right:0;top:12px;writing-mode:vertical-rl;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
-.name{font:500 44px/1 Unbounded,sans-serif;margin-top:22px;letter-spacing:-.02em}
-.name small{display:block;font:400 15px Inter;color:var(--mut);margin-top:10px;letter-spacing:0}
-.text{margin-top:28px;font-size:15px}.text p+p{margin-top:12px;color:var(--mut)}
-.grid{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--ink);margin-top:34px}
-.grid div{padding:16px 0;border-bottom:1px solid var(--line)}.grid div:nth-child(odd){padding-right:14px;border-right:1px solid var(--line)}.grid div:nth-child(even){padding-left:14px}
-.grid span{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
-.grid b{display:block;font:500 22px/1.2 Unbounded,sans-serif;margin-top:6px;letter-spacing:-.01em}
-.grid .wide{grid-column:1/-1;border-right:0!important;padding-right:0!important}
-.count{display:flex;gap:22px;margin-top:22px}.count b{font:300 40px/1 Unbounded,sans-serif}.count span{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-top:6px}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:30px}
-.btn{height:54px;display:flex;align-items:center;justify-content:center;font:600 13.5px Inter;white-space:nowrap;padding:0 12px;text-decoration:none;cursor:pointer;border-radius:999px;border:0}
-.primary{background:var(--ink);color:#fff}.ghost{background:transparent;color:var(--ink);border:1px solid var(--ink)}
-.sign{margin-top:36px;padding-top:14px;border-top:1px solid var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
-.sign b{font:500 18px Unbounded,sans-serif}.sign span{color:var(--mut);font-size:14px}
-@media(max-width:360px){.actions{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){.big{animation:none}}
-</style></head><body><main>
-<div class="top"><span>Шілдехана</span><span>40 шелпек</span></div>
-<div class="hero"><div class="big">40<span class="dot"></span></div><div class="tag">Қырқынан шығару</div></div>
-<div class="name">Тұрар<small>40 дней нашему сыночку</small></div>
-<div class="text"><p>Құрметті ағайын-туыс, дос-жарандар! Ұлымыз Тұрардың шілдеханасы мен қырқынан шығару тойына арналған ақ дастарханымыздың қадірлі қонағы болуға шақырамыз!</p><p>Дорогие родные и друзья! Приглашаем вас разделить с нами радость — шилдехану и 40 дней нашего Турара.</p></div>
-<div class="grid">
-<div><span>Күні · Дата</span><b>03.01.2027</b></div>
-<div><span>Уақыты · Время</span><b>14:00</b></div>
-<div class="wide"><span>Мекенжай · Место</span><b>«Мармарис»</b><span style="text-transform:none;letter-spacing:0;margin-top:4px;font-size:14px">ул. Куанышбаева, 49б</span></div>
-</div>
-<div class="count" id="count"><div><b id="d">–</b><span>дней</span></div><div><b id="h">–</b><span>часов</span></div><div><b id="m">–</b><span>минут</span></div></div>
-<div class="actions"><a class="btn primary" href="https://2gis.kz/search/%D0%9C%D0%B0%D1%80%D0%BC%D0%B0%D1%80%D0%B8%D1%81%20%D0%9A%D1%83%D0%B0%D0%BD%D1%8B%D1%88%D0%B1%D0%B0%D0%B5%D0%B2%D0%B0%2049%D0%B1" target="_blank" rel="noopener">Открыть в 2GIS</a><button class="btn ghost" id="cal" type="button">Добавить в календарь</button></div>
-<div class="sign"><b>Тұрардың отбасы</b><span>Сіздерді күтеміз · Ждём вас</span></div>
-</main><script src="../common.js"></script></body></html>
+<!doctype html>
+<html lang="kk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Тұрардың қырқынан шығару тойы · 3 қаңтар</title>
+    <meta name="description" content="2027 жылғы 3 қаңтар, 14:00 · «Мармарис» мейрамханасы, Алматы, Қуанышбаев көшесі, 49б" />
+    <meta property="og:title" content="Тұрардың қырқынан шығару тойы" />
+    <meta property="og:description" content="3 қаңтар, жексенбі, 14:00 · «Мармарис», Алматы" />
+    <meta name="theme-color" content="#f1e6d2" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✦</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/v2.tsx"></script>
+  </body>
+</html>
