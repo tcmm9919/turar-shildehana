@@ -2,6 +2,7 @@
 {
   "name": "turar-shildehana",
   "compatibility_date": "2026-10-13",
-  "assets": { "directory": "./dist-cf", "not_found_handling": "single-page-application" },
+  "main": "worker/range.js",
+  "assets": { "directory": "./dist-cf", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/lullaby.mp3"] },
   "routes": [{ "pattern": "turar.tima.works", "custom_domain": true }]
 }
