@@ -17,6 +17,14 @@ import { COUNT_LABELS, downloadIcs, useCountdown } from '@/lib/event'
 // облака (three.js) грузятся отдельным куском, пока идёт трейлер
 const CloudAtlas = lazy(() => import('@/components/react-bits/cloud-atlas'))
 
+// Слабый телефон или плохая сеть: без WebGL-облаков и без размытия в анимациях
+type Net = { saveData?: boolean; effectiveType?: string }
+const nav = navigator as Navigator & { connection?: Net; deviceMemory?: number }
+const perf = {
+  lite: !!(nav.connection?.saveData || /2g|3g/.test(nav.connection?.effectiveType ?? '') || (nav.deviceMemory !== undefined && nav.deviceMemory <= 2)),
+}
+const bl = (px: number) => (perf.lite ? 'blur(0px)' : `blur(${px}px)`)
+
 const ease = [0.16, 1, 0.3, 1] as const
 const bouncy = { type: 'spring', stiffness: 260, damping: 13, mass: 0.9 } as const
 const soft = { type: 'spring', stiffness: 120, damping: 16 } as const
@@ -59,13 +67,13 @@ function Phrase({ text }: { text: string }) {
   return (
     <motion.p
       className="absolute inset-x-0 mx-auto max-w-[min(100%,620px)] px-5 text-center text-balance text-[clamp(36px,10.2vw,84px)] font-black leading-[1.1] tracking-[-.02em]"
-      exit={{ opacity: 0, scale: 1.08, filter: 'blur(14px)', transition: { duration: 0.4 } }}
+      exit={{ opacity: 0, scale: 1.08, filter: bl(14), transition: { duration: 0.4 } }}
     >
       {text.split(' ').map((w, i) => (
         <motion.span
           key={i}
           className="-mb-[.14em] mx-[.12em] inline-block bg-gradient-to-b from-white to-[#ffd98a] bg-clip-text pb-[.14em] text-transparent"
-          initial={{ opacity: 0, y: 30, scale: 0.9, filter: 'blur(14px)' }}
+          initial={{ opacity: 0, y: 30, scale: 0.9, filter: bl(14) }}
           animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
           transition={{ duration: 0.85, ease, delay: 0.1 + i * 0.13 }}
         >
@@ -165,7 +173,18 @@ function Trailer({ phase, onDone }: { phase: Phase; onDone: () => void }) {
 
 /* ───────── Hero: утро, живые облака, имя ───────── */
 
-function Hero({ show, instant }: { show: boolean; instant: boolean }) {
+function SoftClouds() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] overflow-hidden">
+      <div className="puff" style={{ width: '82%', height: '34%', left: '-22%', bottom: '14%' }} />
+      <div className="puff" style={{ width: '74%', height: '30%', right: '-20%', bottom: '26%', animationDelay: '-14s' }} />
+      <div className="puff" style={{ width: '120%', height: '36%', left: '-10%', bottom: '-12%', animationDelay: '-27s' }} />
+      <div className="puff" style={{ width: '46%', height: '18%', left: '30%', bottom: '46%', opacity: 0.6, animationDelay: '-8s' }} />
+    </div>
+  )
+}
+
+function Hero({ show, instant, lite }: { show: boolean; instant: boolean; lite: boolean }) {
   const ref = useRef<HTMLElement>(null)
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start start', 'end start'] })
   const moonY = useTransform(p, [0, 1], [0, -260])
@@ -176,7 +195,7 @@ function Hero({ show, instant }: { show: boolean; instant: boolean }) {
   const d = (x: number) => (instant ? 0 : x)
   const state = show ? 'in' : 'out'
   const rise = (delay: number) => ({
-    variants: { out: { opacity: 0, y: 26, filter: 'blur(10px)' }, in: { opacity: 1, y: 0, filter: 'blur(0px)' } },
+    variants: { out: { opacity: 0, y: 26, filter: bl(10) }, in: { opacity: 1, y: 0, filter: 'blur(0px)' } },
     initial: instant ? false : ('out' as const),
     animate: state,
     transition: { duration: 1.1, ease, delay: d(delay) },
@@ -184,7 +203,8 @@ function Hero({ show, instant }: { show: boolean; instant: boolean }) {
 
   return (
     <section ref={ref} className="relative h-svh min-h-[620px] overflow-hidden bg-[linear-gradient(180deg,#86bff0,#9fcff5_50%,#b9dcf8)]">
-      <Suspense fallback={null}>
+      {lite ? <SoftClouds /> : (
+      <Suspense fallback={<SoftClouds />}>
       <CloudAtlas
         className="absolute inset-0 h-full w-full"
         backgroundColor="transparent"
@@ -203,6 +223,7 @@ function Hero({ show, instant }: { show: boolean; instant: boolean }) {
         seed={7}
       />
       </Suspense>
+      )}
         <Stars color="#ffffff" count={8} />
         <div className="relative z-10 flex h-full flex-col items-center px-6 pt-[13svh] text-center">
           <motion.div style={{ y: moonY, rotate: moonR }}>
@@ -315,7 +336,7 @@ function Line({ p, i, children }: { p: MotionValue<number>; i: number; children:
   const a = 0.66 + i * 0.08
   const opacity = useTransform(p, [a, a + 0.07], [0, 1])
   const y = useTransform(p, [a, a + 0.07], [22, 0])
-  const blur = useTransform(p, [a, a + 0.07], ['blur(8px)', 'blur(0px)'])
+  const blur = useTransform(p, [a, a + 0.07], [bl(8), 'blur(0px)'])
   return <motion.div style={{ opacity, y, filter: blur }}>{children}</motion.div>
 }
 
@@ -476,6 +497,21 @@ function App() {
   const [instant] = useState(() => reduce || seen.get())
   const [phase, setPhase] = useState<Phase>(instant ? 'day' : 'trailer')
   const [replayed, setReplayed] = useState(false)
+  const [lite, setLite] = useState(perf.lite)
+
+  // если первые секунды идут рывками — переключаемся на лёгкий режим
+  useEffect(() => {
+    if (perf.lite || reduce) return
+    let raf = 0, frames = 0, start = 0
+    const tick = (t: number) => {
+      if (!start) start = t
+      frames++
+      if (t - start < 2400) { raf = requestAnimationFrame(tick); return }
+      if (frames / ((t - start) / 1000) < 34) { perf.lite = true; setLite(true) }
+    }
+    const id = setTimeout(() => { raf = requestAnimationFrame(tick) }, 900)
+    return () => { clearTimeout(id); cancelAnimationFrame(raf) }
+  }, [reduce])
 
   const finish = useCallback(() => setPhase((ph) => (ph === 'trailer' ? 'burst' : ph)), [])
   useEffect(() => {
@@ -506,7 +542,7 @@ function App() {
         {phase !== 'day' && <Trailer key="trailer" phase={phase} onDone={finish} />}
       </AnimatePresence>
 
-      <Hero key={replayed ? 'again' : 'first'} show={phase === 'day'} instant={instant && !replayed} />
+      <Hero key={replayed ? 'again' : 'first'} show={phase === 'day'} instant={instant && !replayed} lite={lite} />
 
       <div className="bg-[linear-gradient(180deg,#f3f8fd,#eef5fc_30%,#eef5fc_80%,#dcebf9)]">
         <div className="mx-auto max-w-[460px] px-4">

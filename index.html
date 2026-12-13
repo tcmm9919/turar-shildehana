@@ -17,10 +17,17 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 92'><circle cx='46' cy='46' r='40' fill='%23fff3cf'/><path d='M60 14a34 34 0 1 0 18 46A28 28 0 0 1 60 14z' fill='%23ffd98a'/></svg>" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" /></noscript>
+    <style>
+      html{background:#101832}body{margin:0}
+      .boot{position:fixed;top:0;right:0;bottom:0;left:0;background:linear-gradient(180deg,#101832,#1f2e55 60%,#324b7a);display:flex;justify-content:center}
+      .boot i{position:absolute;top:22%;width:48px;height:48px;margin-top:-24px;border-radius:50%;background:radial-gradient(circle,#ffe7ad 0,#ffe7ad 12%,rgba(255,226,160,.45) 30%,rgba(255,226,160,0) 70%);animation:boot 1.6s ease-in-out infinite}
+      @keyframes boot{50%{transform:scale(1.5);opacity:.6}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" aria-hidden="true"><i></i></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

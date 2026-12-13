@@ -22,3 +22,17 @@ body { margin: 0; overscroll-behavior-y: none; font-family: Nunito, system-ui, s
 @media (prefers-reduced-motion: reduce) {
   .tw, .float, .nudge, .cloud { animation: none !important; }
 }
+
+/* запасные облака: без WebGL, один слой размытия */
+@keyframes puff { from { transform: translate3d(-4%, 0, 0); } to { transform: translate3d(5%, -3%, 0); } }
+.puff { position: absolute; border-radius: 999px; background: #fff; filter: blur(26px); opacity: .92; animation: puff 34s ease-in-out infinite alternate; will-change: transform; }
+
+/* браузеры без svh (Chrome до 108): обычные vh */
+@supports not (height: 100svh) {
+  .h-svh { height: 100vh; }
+  .min-h-svh { min-height: 100vh; }
+  .h-\[230svh\] { height: 230vh; }
+  .pt-\[13svh\] { padding-top: 13vh; }
+  .mt-\[14svh\] { margin-top: 14vh; }
+}
+@media (prefers-reduced-motion: reduce) { .puff { animation: none !important; } }
