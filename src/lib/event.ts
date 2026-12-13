@@ -20,7 +20,7 @@ export function downloadIcs() {
   const ics = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//shildehana//KK', 'BEGIN:VEVENT',
     'UID:turar-shildehana-20270103', 'DTSTAMP:20261214T000000Z',
-    'DTSTART:20270103T090000Z', 'DTEND:20270103T130000Z',
+    'DTSTART:20270103T080000Z', 'DTEND:20270103T120000Z',
     `SUMMARY:${EV.sub} — ${EV.name}`,
     `LOCATION:${EV.venue} ${EV.venueKind}\\, ${EV.city}\\, ${EV.street.replace(',', '\\,')}`,
     'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', `DESCRIPTION:Ертең — Тұрардың тойы`, 'END:VALARM',

@@ -61,6 +61,95 @@ function Moon({ className = '' }: { className?: string }) {
   )
 }
 
+/* ───────── Музыка: колыбельная из музыкальной шкатулки (общественное достояние) ───────── */
+
+const MUTED = 'turar-muted'
+const VOLUME = 0.55
+
+function useMusic() {
+  const audio = useRef<HTMLAudioElement | null>(null)
+  const fade = useRef(0)
+  const [playing, setPlaying] = useState(false)
+  const wanted = useRef((() => { try { return localStorage.getItem(MUTED) !== '1' } catch { return true } })())
+
+  const ramp = useCallback((to: number, then?: () => void) => {
+    const a = audio.current
+    if (!a) return
+    clearInterval(fade.current)
+    fade.current = window.setInterval(() => {
+      const next = a.volume + Math.sign(to - a.volume) * 0.04
+      if (Math.abs(to - a.volume) <= 0.04) { a.volume = to; clearInterval(fade.current); then?.() } else a.volume = next
+    }, 60)
+  }, [])
+
+  const start = useCallback(() => {
+    if (!audio.current) {
+      const a = new Audio(import.meta.env.BASE_URL + 'lullaby.mp3')
+      a.loop = true
+      a.preload = 'auto'
+      a.volume = 0
+      audio.current = a
+    }
+    const a = audio.current
+    if (!a.paused) return
+    a.play().then(() => { setPlaying(true); ramp(VOLUME) }).catch(() => { /* браузер ждёт первого касания */ })
+  }, [ramp])
+
+  const stop = useCallback(() => {
+    setPlaying(false)
+    ramp(0, () => audio.current?.pause())
+  }, [ramp])
+
+  const toggle = useCallback(() => {
+    const on = audio.current ? !audio.current.paused && playing : false
+    wanted.current = !on
+    try { localStorage.setItem(MUTED, on ? '1' : '0') } catch { /* приватный режим */ }
+    if (on) stop(); else start()
+  }, [playing, start, stop])
+
+  useEffect(() => {
+    // звук можно включить только после касания: пробуем сразу и на первом жесте
+    const first = () => { if (wanted.current) start() }
+    first()
+    const evs = ['pointerdown', 'touchend', 'keydown'] as const
+    evs.forEach((e) => window.addEventListener(e, first, { passive: true }))
+    const vis = () => {
+      const a = audio.current
+      if (!a) return
+      if (document.hidden) a.pause()
+      else if (wanted.current && a.volume > 0) a.play().catch(() => {})
+    }
+    document.addEventListener('visibilitychange', vis)
+    return () => {
+      evs.forEach((e) => window.removeEventListener(e, first))
+      document.removeEventListener('visibilitychange', vis)
+      clearInterval(fade.current)
+      audio.current?.pause()
+    }
+  }, [start])
+
+  return { playing, toggle }
+}
+
+function SoundButton({ playing, toggle, dark }: { playing: boolean; toggle: () => void; dark: boolean }) {
+  return (
+    <motion.button
+      onClick={(e) => { e.stopPropagation(); toggle() }}
+      onPointerDown={(e) => e.stopPropagation()}
+      whileTap={{ scale: 0.9 }}
+      aria-label={playing ? 'Музыканы өшіру' : 'Музыканы қосу'}
+      aria-pressed={playing}
+      className={`fixed right-4 top-[max(30px,calc(env(safe-area-inset-top)+16px))] z-[60] flex h-11 items-center gap-2 rounded-full px-3.5 text-[13px] font-extrabold backdrop-blur-md transition-colors duration-700 focus-visible:outline-2 focus-visible:outline-offset-2 ${dark ? 'bg-white/15 text-white focus-visible:outline-white' : 'bg-white/80 text-[#2b4a6f] shadow-[0_10px_30px_-16px_rgba(43,74,111,.6)] focus-visible:outline-[#2b4a6f]'}`}
+    >
+      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor" />
+        {playing ? <path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" /> : <path d="M16 9.500l5 5M21 9.500l-5 5" />}
+      </svg>
+      {!playing && <span>Музыка</span>}
+    </motion.button>
+  )
+}
+
 /* ───────── Трейлер: ночь, одна звезда, фразы по одной ───────── */
 
 function Phrase({ text }: { text: string }) {
@@ -498,6 +587,7 @@ function App() {
   const [phase, setPhase] = useState<Phase>(instant ? 'day' : 'trailer')
   const [replayed, setReplayed] = useState(false)
   const [lite, setLite] = useState(perf.lite)
+  const music = useMusic()
 
   // если первые секунды идут рывками — переключаемся на лёгкий режим
   useEffect(() => {
@@ -538,6 +628,7 @@ function App() {
 
   return (
     <main className="overflow-x-clip">
+      <SoundButton playing={music.playing} toggle={music.toggle} dark={phase !== 'day'} />
       <AnimatePresence>
         {phase !== 'day' && <Trailer key="trailer" phase={phase} onDone={finish} />}
       </AnimatePresence>

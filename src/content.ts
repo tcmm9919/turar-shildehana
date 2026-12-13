@@ -9,7 +9,7 @@ export const EV = {
   shelpek: ['Қырық шелпек.', 'Мол дастархан.', 'Ақ тілек.'],
   day: '3 қаңтар',
   dayNote: '2027, жексенбі',
-  time: '14:00',
+  time: '13:00',
   venue: '«Мармарис»',
   venueKind: 'мейрамханасы',
   city: 'Алматы',
@@ -27,6 +27,6 @@ export const SCENES = [
   { text: 'Танысыңыздар', ms: 1600 },
 ]
 
-export const START = new Date('2027-01-03T14:00:00+05:00')
+export const START = new Date('2027-01-03T13:00:00+05:00')
 export const MAP_URL =
   'https://2gis.kz/almaty/search/' + encodeURIComponent('Мармарис Куанышбаева 49б')
