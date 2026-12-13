@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 html { background: #131c36; }
-body { margin: 0; font-family: Nunito, system-ui, sans-serif; color: #2b4a6f; -webkit-font-smoothing: antialiased; }
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+button { cursor: pointer; -webkit-user-select: none; user-select: none; }
+body { margin: 0; overscroll-behavior-y: none; font-family: Nunito, system-ui, sans-serif; color: #2b4a6f; -webkit-font-smoothing: antialiased; }
 
 @keyframes tw { 50% { opacity: .25; transform: scale(.7); } }
 @keyframes drift { from { transform: translateX(-7vw); } to { transform: translateX(7vw); } }

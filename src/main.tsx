@@ -21,6 +21,7 @@ const ease = [0.16, 1, 0.3, 1] as const
 const bouncy = { type: 'spring', stiffness: 260, damping: 13, mass: 0.9 } as const
 const soft = { type: 'spring', stiffness: 120, damping: 16 } as const
 const SEEN = 'turar-trailer-seen'
+const seen = { get: () => { try { return localStorage.getItem(SEEN) === '1' } catch { return false } }, set: () => { try { localStorage.setItem(SEEN, '1') } catch { /* приватный режим */ } } }
 
 type Phase = 'trailer' | 'burst' | 'day'
 
@@ -246,6 +247,7 @@ function Hero({ show, instant }: { show: boolean; instant: boolean }) {
           </motion.div>
         </div>
 
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[22%] bg-[linear-gradient(180deg,rgba(243,248,253,0),#f3f8fd)]" />
       <motion.div aria-hidden style={{ opacity: fade }} className="pointer-events-none absolute inset-x-0 bottom-[max(20px,env(safe-area-inset-bottom))] z-10 flex flex-col items-center text-[#3f5f89]">
         <motion.div {...rise(2.1)} className="flex flex-col items-center">
           <span className="text-[12px] font-extrabold uppercase tracking-[.16em]">Төмен сырғытыңыз</span>
@@ -271,15 +273,15 @@ function Invite({ reduce }: { reduce: boolean }) {
   return (
     <div className="flex flex-col items-center px-2 pt-20 pb-24 text-center">
       <motion.p
-        className="max-w-[28ch] text-[13px] font-extrabold uppercase leading-relaxed tracking-[.12em] text-[#6f86a3]"
+        className="max-w-[30ch] text-balance text-[13px] font-extrabold uppercase leading-relaxed tracking-[.12em] text-[#6f86a3]"
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.8 }}
         transition={{ duration: 0.9, ease }}
       >
-        {EV.greeting}
+        {EV.greeting.replaceAll('-', '\u2011')}
       </motion.p>
-      <p ref={box} aria-label={EV.invite} className="mt-7 max-w-[20ch] text-[clamp(26px,7vw,40px)] font-black leading-[1.3] tracking-[-.015em] text-[#1f3a5f]">
+      <p ref={box} aria-label={EV.invite} className="mt-7 max-w-[21ch] text-balance text-[clamp(26px,7vw,40px)] font-black leading-[1.3] tracking-[-.015em] text-[#1f3a5f]">
         {words.map((w, i) =>
           reduce ? <span key={i} className="mx-[.13em] inline-block">{w}</span> : (
             <Word key={i} p={p} from={(i / words.length) * 0.85} to={(i / words.length) * 0.85 + 0.15}>{w}</Word>
@@ -380,7 +382,7 @@ const label = 'text-[12px] font-extrabold uppercase tracking-[.1em] text-[#6f86a
 
 function Ticket() {
   return (
-    <Card tilt={-4} className="relative !p-0">
+    <Card tilt={-4} className="relative overflow-hidden !p-0">
       <div className="grid grid-cols-[1.25fr_1fr]">
         <div className="p-6 pr-4">
           <div className={label}>Күні</div>
@@ -420,14 +422,16 @@ function Venue() {
       <div className="mt-5 grid gap-2">
         <motion.a
           href={MAP_URL} target="_blank" rel="noopener" whileTap={{ scale: 0.96 }}
-          className="flex h-14 items-center justify-center rounded-[20px] bg-[#2b4a6f] text-[15px] font-extrabold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b4a6f]"
+          className="flex h-14 items-center justify-center gap-2 rounded-[20px] bg-[#2b4a6f] text-[15px] font-extrabold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b4a6f]"
         >
+          <svg viewBox="0 0 24 24" className="size-5" aria-hidden><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.400a2.600 2.600 0 0 1 0 5.200z" fill="currentColor" /></svg>
           2GIS-те ашу
         </motion.a>
         <motion.button
           onClick={downloadIcs} whileTap={{ scale: 0.96 }}
-          className="h-14 rounded-[20px] border-2 border-[#d4e4f4] bg-white text-[15px] font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b4a6f]"
+          className="flex h-14 items-center justify-center gap-2 rounded-[20px] border-2 border-[#d4e4f4] bg-white text-[15px] font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2b4a6f]"
         >
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><rect x="3.500" y="5" width="17" height="15.500" rx="4" /><path d="M8 3v4M16 3v4M3.500 10.500h17" /></svg>
           Күнтізбеге қосу
         </motion.button>
       </div>
@@ -469,14 +473,14 @@ function Countdown() {
 
 function App() {
   const reduce = !!useReducedMotion()
-  const [instant] = useState(() => reduce || localStorage.getItem(SEEN) === '1')
+  const [instant] = useState(() => reduce || seen.get())
   const [phase, setPhase] = useState<Phase>(instant ? 'day' : 'trailer')
   const [replayed, setReplayed] = useState(false)
 
   const finish = useCallback(() => setPhase((ph) => (ph === 'trailer' ? 'burst' : ph)), [])
   useEffect(() => {
     if (phase !== 'burst') return
-    localStorage.setItem(SEEN, '1')
+    seen.set()
     const id = setTimeout(() => setPhase('day'), 620)
     return () => clearTimeout(id)
   }, [phase])
