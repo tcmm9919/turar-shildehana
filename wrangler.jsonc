@@ -1,0 +1,7 @@
+// turar.tima.works: готовая сборка (dist-cf, `npm run build:cf`) как статические файлы Cloudflare Workers
+{
+  "name": "turar-shildehana",
+  "compatibility_date": "2026-10-13",
+  "assets": { "directory": "./dist-cf", "not_found_handling": "single-page-application" },
+  "routes": [{ "pattern": "turar.tima.works", "custom_domain": true }]
+}

@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:cf": "SITE_BASE=/ vite build --outDir dist-cf && sed -i '' 's#https://tcmm9919.github.io/turar-shildehana/#https://turar.tima.works/#g' dist-cf/index.html"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
