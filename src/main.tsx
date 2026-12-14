@@ -28,8 +28,6 @@ const bl = (px: number) => (perf.lite ? 'blur(0px)' : `blur(${px}px)`)
 const ease = [0.16, 1, 0.3, 1] as const
 const bouncy = { type: 'spring', stiffness: 260, damping: 13, mass: 0.9 } as const
 const soft = { type: 'spring', stiffness: 120, damping: 16 } as const
-const SEEN = 'turar-trailer-seen'
-const seen = { get: () => { try { return localStorage.getItem(SEEN) === '1' } catch { return false } }, set: () => { try { localStorage.setItem(SEEN, '1') } catch { /* приватный режим */ } } }
 
 type Phase = 'gate' | 'trailer' | 'burst' | 'day'
 
@@ -626,7 +624,7 @@ function Countdown() {
 
 function App() {
   const reduce = !!useReducedMotion()
-  const [instant] = useState(() => reduce || seen.get())
+  const [instant] = useState(() => reduce)
   const [phase, setPhase] = useState<Phase>('gate')
   const [replayed, setReplayed] = useState(false)
   const [lite, setLite] = useState(perf.lite)
@@ -650,7 +648,6 @@ function App() {
   const finish = useCallback(() => setPhase((ph) => (ph === 'trailer' ? 'burst' : ph)), [])
   useEffect(() => {
     if (phase !== 'burst') return
-    seen.set()
     const id = setTimeout(() => setPhase('day'), 620)
     return () => clearTimeout(id)
   }, [phase])
