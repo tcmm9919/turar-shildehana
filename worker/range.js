@@ -1,11 +1,11 @@
 // Cloudflare отдаёт статику целиком (200) даже на запрос Range, а Safari на iPhone без ответа 206 музыку не играет.
-// Воркер работает только для /lullaby.mp3: читает файл (меньше 1 МБ) и отдаёт запрошенный кусок.
+// Воркер работает только для /aldi.mp3: читает файл (около 2,6 МБ) и отдаёт запрошенный кусок.
 export default {
   async fetch(request, env) {
     const range = request.headers.get('Range')
     const m = range && range.match(/^bytes=(\d*)-(\d*)$/)
     if (!m || request.method !== 'GET') return env.ASSETS.fetch(request)
-    const full = await env.ASSETS.fetch(new Request(new URL(request.url).origin + '/lullaby.mp3'))
+    const full = await env.ASSETS.fetch(new Request(new URL(request.url).origin + '/aldi.mp3'))
     if (full.status !== 200) return full
     const buf = await full.arrayBuffer()
     const size = buf.byteLength

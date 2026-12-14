@@ -61,7 +61,7 @@ function Moon({ className = '' }: { className?: string }) {
   )
 }
 
-/* ───────── Музыка: колыбельная из музыкальной шкатулки (общественное достояние) ───────── */
+/* ───────── Музыка: «Әлди-әлди», песня мамы Тұрара ───────── */
 
 const MUTED = 'turar-muted'
 const VOLUME = 0.55
@@ -84,7 +84,7 @@ function useMusic() {
 
   const start = useCallback(() => {
     if (!audio.current) {
-      const a = new Audio(import.meta.env.BASE_URL + 'lullaby.mp3')
+      const a = new Audio(import.meta.env.BASE_URL + 'aldi.mp3')
       a.loop = true
       a.preload = 'auto'
       a.volume = 0
