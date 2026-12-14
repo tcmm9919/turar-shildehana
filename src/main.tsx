@@ -31,7 +31,7 @@ const soft = { type: 'spring', stiffness: 120, damping: 16 } as const
 const SEEN = 'turar-trailer-seen'
 const seen = { get: () => { try { return localStorage.getItem(SEEN) === '1' } catch { return false } }, set: () => { try { localStorage.setItem(SEEN, '1') } catch { /* приватный режим */ } } }
 
-type Phase = 'trailer' | 'burst' | 'day'
+type Phase = 'gate' | 'trailer' | 'burst' | 'day'
 
 const STARS = [
   [8, 14, 14], [23, 6, 10], [71, 9, 13], [88, 27, 11], [14, 33, 9], [82, 47, 15], [6, 62, 12],
@@ -170,6 +170,39 @@ function Phrase({ text }: { text: string }) {
         </motion.span>
       ))}
     </motion.p>
+  )
+}
+
+/* ───────── Вход: одно касание открывает приглашение и включает музыку (без касания браузер звук не даст) ───────── */
+
+function Gate({ onOpen }: { onOpen: () => void }) {
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[linear-gradient(180deg,#101832,#1f2e55_60%,#324b7a)] px-8 text-center text-white"
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.5 }}
+      onClick={onOpen}
+    >
+      <Stars color="#ffe7ad" />
+      <motion.div
+        aria-hidden
+        className="absolute top-[22%] -mt-6 size-12 rounded-full bg-[radial-gradient(circle,#ffe7ad_0,#ffe7ad_12%,rgba(255,226,160,.45)_30%,rgba(255,226,160,0)_70%)]"
+        animate={{ scale: [1, 1.5, 1], opacity: [1, 0.6, 1] }}
+        transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.div className="relative" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease }}>
+        <div className="text-[12px] font-extrabold uppercase tracking-[.16em] text-[#ffe7ad]/80">{EV.kicker}</div>
+        <div className="mt-4 text-[clamp(30px,8.600vw,44px)] font-black leading-[1.12] text-[#fff3cf] text-balance">Сізге шақыру келді</div>
+        <motion.button
+          whileTap={{ scale: 0.95 }}
+          className="mt-9 inline-flex h-14 items-center gap-2.5 rounded-full bg-[#ffe7ad] px-8 text-[16px] font-black text-[#1f2e55] shadow-[0_14px_40px_-12px_rgba(255,231,173,.7)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+        >
+          Шақыруды ашу
+          <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden><path d="M9 18V6.500l10-2V16a2.500 2.500 0 1 1-2-2.450V8.100l-6 1.200V18a2.500 2.500 0 1 1-2-2.450z" /></svg>
+        </motion.button>
+        <div className="mt-4 text-[13px] font-bold text-white/55">Музыкамен ашылады</div>
+      </motion.div>
+    </motion.div>
   )
 }
 
@@ -365,7 +398,7 @@ function Hero({ show, instant, lite }: { show: boolean; instant: boolean; lite: 
           onClick={() => document.getElementById('invite')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
           className="flex flex-col items-center gap-2 px-6 pt-3 text-[#2b4a6f] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2b4a6f]"
         >
-          <span className="text-[12px] font-extrabold uppercase tracking-[.16em]">Шақыруды ашу</span>
+          <span className="text-[12px] font-extrabold uppercase tracking-[.16em]">Шақыруды оқу</span>
           <span className="nudge flex size-12 items-center justify-center rounded-full bg-white shadow-[0_12px_30px_-12px_rgba(43,74,111,.6)]">
             <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9.500l6 6 6-6" /></svg>
           </span>
@@ -594,7 +627,7 @@ function Countdown() {
 function App() {
   const reduce = !!useReducedMotion()
   const [instant] = useState(() => reduce || seen.get())
-  const [phase, setPhase] = useState<Phase>(instant ? 'day' : 'trailer')
+  const [phase, setPhase] = useState<Phase>('gate')
   const [replayed, setReplayed] = useState(false)
   const [lite, setLite] = useState(perf.lite)
   const music = useMusic()
@@ -613,6 +646,7 @@ function App() {
     return () => { clearTimeout(id); cancelAnimationFrame(raf) }
   }, [reduce])
 
+  const open = useCallback(() => setPhase((ph) => (ph === 'gate' ? (instant ? 'day' : 'trailer') : ph)), [instant])
   const finish = useCallback(() => setPhase((ph) => (ph === 'trailer' ? 'burst' : ph)), [])
   useEffect(() => {
     if (phase !== 'burst') return
@@ -638,9 +672,10 @@ function App() {
 
   return (
     <main className="overflow-x-clip">
-      <SoundButton playing={music.playing} toggle={music.toggle} dark={phase !== 'day'} />
+      {phase !== 'gate' && <SoundButton playing={music.playing} toggle={music.toggle} dark={phase !== 'day'} />}
       <AnimatePresence>
-        {phase !== 'day' && <Trailer key="trailer" phase={phase} onDone={finish} />}
+        {phase === 'gate' && <Gate key="gate" onOpen={open} />}
+        {(phase === 'trailer' || phase === 'burst') && <Trailer key="trailer" phase={phase} onDone={finish} />}
       </AnimatePresence>
 
       <Hero key={replayed ? 'again' : 'first'} show={phase === 'day'} instant={instant && !replayed} lite={lite} />
